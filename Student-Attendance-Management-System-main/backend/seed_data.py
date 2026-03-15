@@ -17,6 +17,7 @@ async def seed_database():
     await db.departments.delete_many({})
     await db.courses.delete_many({})
     await db.subjects.delete_many({})
+    await db.subject_enrollments.delete_many({})
     await db.class_sessions.delete_many({})
     await db.attendance_records.delete_many({})
     
@@ -105,6 +106,18 @@ async def seed_database():
         })
     await db.users.insert_many(students)
 
+    print("Creating subject enrollments (many-to-many faculty-student through subjects)...")
+    enrollments = []
+    for sub in subjects_data:
+        for stu in students:
+            enrollments.append({
+                "id": f"enr-{sub['id']}-{stu['id']}",
+                "subject_id": sub["id"],
+                "student_id": stu["id"],
+                "enrolled_at": datetime.now(timezone.utc).isoformat()
+            })
+    await db.subject_enrollments.insert_many(enrollments)
+
     print("Generating class history for past 10 days...")
     # This creates fake attendance history so your charts look full
     base_date = datetime.now(timezone.utc) - timedelta(days=10)
@@ -117,7 +130,13 @@ async def seed_database():
                 "date": session_date, "created_at": datetime.now(timezone.utc).isoformat()
             })
             for stu in students:
-                status = "present" if random.random() < 0.85 else "absent"
+                rand_value = random.random()
+                if rand_value < 0.75:
+                    status = "present"
+                elif rand_value < 0.85:
+                    status = "on_duty"
+                else:
+                    status = "absent"
                 await db.attendance_records.insert_one({
                     "id": f"att-{s_id}-{stu['college_id']}", "session_id": s_id,
                     "student_id": stu["id"], "subject_id": sub["id"], "status": status,
@@ -126,6 +145,7 @@ async def seed_database():
 
     print("\n✅ BCA Class Database seeded successfully!")
     print(f"Total Students: {len(students)}")
+    print(f"Total Subject Enrollments: {len(enrollments)}")
     print("\n📋 NEW LOGIN CREDENTIALS:")
     print("ADMIN: brubk2025 / Leow1012")
     print("FACULTY: FAC_SUG_01 (Ms. Suganya) / faculty123")

@@ -253,7 +253,7 @@ class AttendanceSystemTester:
                 "subject_id": "subj-1",
                 "status": "present"
             }
-            self.run_test(
+            mark_success, marked_response = self.run_test(
                 "Mark Attendance",
                 "POST",
                 "faculty/attendance",
@@ -261,6 +261,16 @@ class AttendanceSystemTester:
                 data=attendance_data,
                 token=self.faculty_token
             )
+
+            if mark_success and marked_response.get("id"):
+                self.run_test(
+                    "Update Attendance To On Duty",
+                    "PUT",
+                    f"faculty/attendance/{marked_response.get('id')}",
+                    200,
+                    data={"status": "on_duty"},
+                    token=self.faculty_token
+                )
         
         # Test getting attendance records
         self.run_test(

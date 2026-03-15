@@ -15,7 +15,7 @@ This system serves as an educational, open-source attendance management platform
 - View overall statistics and reports
 
 ### Faculty Features
-- Mark attendance for assigned subjects
+- Mark attendance for assigned subjects (includes quick "select all" buttons to mark everyone present/absent/on duty)
 - View and manage attendance records
 - Generate detailed attendance reports per subject
 - Send email alerts to students with low attendance

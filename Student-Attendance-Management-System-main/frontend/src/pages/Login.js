@@ -77,14 +77,6 @@ export default function Login({ onLogin }) {
             </button>
           </form>
 
-          <div className="mt-8 p-4 bg-blue-50 rounded-lg">
-            <p className="text-xs text-gray-600 font-medium mb-2">Demo Credentials:</p>
-            <div className="text-xs text-gray-600 space-y-1">
-              <p><strong>Admin:</strong> ADMIN001 / admin123</p>
-              <p><strong>Faculty:</strong> FAC1001 / faculty123</p>
-              <p><strong>Student:</strong> STU2001 / student123</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

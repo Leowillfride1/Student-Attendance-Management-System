@@ -1,3 +1,5 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Button } from '../components/ui/button';
 import { useState, useEffect } from 'react';
 import { axiosInstance } from '../App';
 import { toast } from 'sonner';
@@ -8,6 +10,10 @@ export default function StudentDashboard({ user, onLogout }) {
   const [attendance, setAttendance] = useState([]);
   const [eligibility, setEligibility] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [selectedSubject, setSelectedSubject] = useState(null);
+  const [attendanceHistory, setAttendanceHistory] = useState([]);
+  const [historyError, setHistoryError] = useState('');
 
   useEffect(() => {
     loadData();
@@ -19,7 +25,7 @@ export default function StudentDashboard({ user, onLogout }) {
         axiosInstance.get('/student/attendance'),
         axiosInstance.get('/student/eligibility')
       ]);
-      
+
       setAttendance(attendanceRes.data.subjects);
       setEligibility(eligibilityRes.data);
     } catch (error) {
@@ -32,6 +38,36 @@ export default function StudentDashboard({ user, onLogout }) {
   if (loading) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
   }
+
+  const handleViewHistory = async (subject) => {
+    const sId = subject?.subject_id || subject?.id;
+
+    if (!sId) {
+      console.error('Missing subject_id in subject object:', subject);
+      toast.error('Error: Could not find Subject ID');
+      return;
+    }
+
+    setSelectedSubject(subject);
+    setAttendanceHistory([]);
+    setHistoryError('');
+
+    try {
+      const res = await axiosInstance.get(
+        `/student/attendance/${encodeURIComponent(String(sId))}/history`
+      );
+
+      setAttendanceHistory(Array.isArray(res.data?.history) ? res.data.history : []);
+      setHistoryOpen(true);
+    } catch (err) {
+      const detail = err?.response?.data?.detail;
+      console.error('Attendance history fetch failed:', err?.response?.data || err);
+      setAttendanceHistory([]);
+      setHistoryError(typeof detail === 'string' ? detail : 'Could not load attendance history.');
+      setHistoryOpen(true);
+    }
+  };
+
 
   const overallPercentage = attendance.length > 0
     ? (attendance.reduce((sum, s) => sum + s.percentage, 0) / attendance.length).toFixed(2)
@@ -139,7 +175,15 @@ export default function StudentDashboard({ user, onLogout }) {
                     {attendance.map((subject) => (
                       <tr key={subject.subject_id} data-testid={`subject-row-${subject.subject_code}`}>
                         <td><span className="badge badge-info">{subject.subject_code}</span></td>
-                        <td>{subject.subject_name}</td>
+                        <td>
+                          <button
+                            onClick={() => handleViewHistory(subject)}
+                            className="text-blue-600 hover:underline font-medium text-left"
+                            title="Click to view detailed history"
+                          >
+                            {subject.subject_name}
+                          </button>
+                        </td>
                         <td>{subject.total_classes}</td>
                         <td>{subject.attended}</td>
                         <td>
@@ -175,6 +219,64 @@ export default function StudentDashboard({ user, onLogout }) {
           </CardContent>
         </Card>
       </div>
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-2xl bg-white">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold border-b pb-2">
+              {selectedSubject?.subject_name} - Attendance History
+            </DialogTitle>
+          </DialogHeader>
+          {historyError && (
+            <div className="mx-1 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {historyError}
+            </div>
+          )}
+
+          <div className="max-h-[400px] overflow-y-auto my-4">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-gray-100">
+                <tr>
+                  <th className="p-3 text-left">Date</th>
+                  <th className="p-3 text-left">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {attendanceHistory.length === 0 ? (
+                  <tr>
+                    <td className="p-3 text-gray-500" colSpan={2}>No attendance history found for this subject.</td>
+                  </tr>
+                ) : (
+                  attendanceHistory.map((record, i) => (
+                    <tr key={i} className="border-b hover:bg-gray-50">
+                      <td className="p-3">
+                        {record?.date ? new Date(record.date).toLocaleDateString() : 'N/A'}
+                      </td>
+                      <td className="p-3 font-semibold">
+                        <span className={
+                          record.status === 'present'
+                            ? 'text-green-600'
+                            : record.status === 'on_duty'
+                              ? 'text-amber-600'
+                              : 'text-red-600'
+                        }>
+                          {(record.status || 'absent').replace('_', ' ').toUpperCase()}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex gap-3">
+            <Button onClick={() => window.print()} className="flex-1 bg-blue-600">
+              Download / Print PDF
+            </Button>
+            <Button variant="outline" onClick={() => setHistoryOpen(false)}>Close</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
